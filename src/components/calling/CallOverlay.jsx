@@ -217,51 +217,48 @@ const CallOverlay = ({ callState, onEndCall }) => {
 
   return (
     <div className="call-overlay animate-fade-in">
-      <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: 'bold' }}>
-          {isVideo ? 'Video Call' : 'Voice Call'}
-        </h2>
-        <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>
-          {isIncoming ? `Connected with ${caller}` : `Calling recipient...`}
+      <div className="call-heading">
+        <h2>{isVideo ? 'Video Call' : 'Voice Call'}</h2>
+        <p role="status">
+          {remoteStream ? `Connected with ${caller || 'recipient'}` : 'Connecting…'}
         </p>
       </div>
 
-      <div className={`call-container ${isVideo && remoteStream ? 'two-videos' : ''}`}>
-        {/* Local Stream */}
-        {isVideo && (
-          <div className="video-box">
-            <video ref={localVideoRef} autoPlay playsInline muted />
-            <div className="video-label">You {isVideoOff && '(Camera Off)'}</div>
-          </div>
-        )}
-
-        {/* Remote Stream */}
-        {remoteStream ? (
-          <div className="video-box">
+      <div className={`call-container${isVideo ? ' call-container--video' : ''}`}>
+        {isVideo && remoteStream ? (
+          <div className="video-box call-remote-video">
             <video ref={remoteVideoRef} autoPlay playsInline />
             <div className="video-label">{caller || 'Recipient'}</div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '300px', backgroundColor: 'var(--bg-secondary)', borderRadius: 'var(--border-radius-lg)', width: '100%' }}>
-            <div className="avatar animate-pulse" style={{ width: '80px', height: '80px', fontSize: '32px', marginBottom: '16px' }}>
+          <div className="video-box call-placeholder">
+            {!isVideo && remoteStream && <audio ref={remoteVideoRef} autoPlay />}
+            <div className="avatar call-avatar" aria-hidden="true">
               {caller ? caller[0] : '?'}
             </div>
-            <p style={{ color: 'var(--text-muted)' }}>Waiting for recipient to connect...</p>
+            <p>{caller || 'Recipient'}</p>
+          </div>
+        )}
+
+        {isVideo && (
+          <div className="video-box call-local-video">
+            <video ref={localVideoRef} autoPlay playsInline muted />
+            <div className="video-label">You{isVideoOff && ' · Camera off'}</div>
           </div>
         )}
       </div>
 
       {/* Control Buttons */}
       <div className="call-controls">
-        <button onClick={toggleMute} className="call-btn" title="Toggle Mute" style={{ color: isMuted ? 'var(--text-danger)' : 'inherit' }}>
+        <button onClick={toggleMute} className="call-btn" title="Mute microphone" aria-label="Mute microphone" aria-pressed={isMuted}>
           {isMuted ? <IoMicOff /> : <IoMic />}
         </button>
         {isVideo && (
-          <button onClick={toggleVideo} className="call-btn" title="Toggle Video" style={{ color: isVideoOff ? 'var(--text-danger)' : 'inherit' }}>
+          <button onClick={toggleVideo} className="call-btn" title="Turn off camera" aria-label="Turn off camera" aria-pressed={isVideoOff}>
             {isVideoOff ? <IoVideocamOff /> : <IoVideocam />}
           </button>
         )}
-        <button onClick={handleDecline} className="call-btn decline" title="End Call">
+        <button onClick={handleDecline} className="call-btn decline" title="End Call" aria-label="End call">
           <IoCall />
         </button>
       </div>
