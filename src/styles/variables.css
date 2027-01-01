@@ -1,0 +1,72 @@
+/* Discord-Inspired CSS Variable Themes */
+
+:root {
+  /* Common Values */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-headings: 'Outfit', sans-serif;
+  --transition-speed: 0.2s;
+  --border-radius-sm: 4px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 16px;
+  --border-radius-round: 50%;
+
+  /* Status Colors */
+  --color-online: #23a55a;
+  --color-idle: #f0b232;
+  --color-dnd: #f23f43;
+  --color-offline: #80848e;
+
+  /* Theme Defaults (Dark Mode) */
+  --bg-primary: #313338;
+  /* Chat Window */
+  --bg-secondary: #2b2d31;
+  /* Channels/Chats Sidebar */
+  --bg-tertiary: #1e1f22;
+  /* App/Guild Navigation Panel */
+  --bg-modifier-hover: rgba(78, 80, 88, 0.3);
+  --bg-modifier-active: rgba(78, 80, 88, 0.4);
+  --bg-modifier-selected: rgba(78, 80, 88, 0.6);
+  --bg-message-hover: rgba(2, 2, 2, 0.08);
+
+  --text-normal: #dbdee1;
+  --text-muted: #949ba4;
+  --text-link: #00a8fc;
+  --text-positive: #23a55a;
+  --text-danger: #fa777c;
+
+  --brand: #5865f2;
+  /* Discord Blurple */
+  --brand-hover: #4752c4;
+  --brand-active: #3c45a5;
+  --brand-light: #e0e3ff;
+
+  --border-color: rgba(78, 80, 88, 0.4);
+  --input-bg: #1e1f22;
+  --shadow-color: rgba(0, 0, 0, 0.25);
+
+  --glass-bg: rgba(30, 31, 34, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme='light'] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f2f3f5;
+  --bg-tertiary: #e3e5e8;
+  --bg-modifier-hover: rgba(100, 100, 100, 0.1);
+  --bg-modifier-active: rgba(100, 100, 100, 0.15);
+  --bg-modifier-selected: rgba(100, 100, 100, 0.25);
+  --bg-message-hover: rgba(0, 0, 0, 0.04);
+
+  --text-normal: #313338;
+  --text-muted: #5c5e66;
+  --text-link: #0068e6;
+  --text-positive: #1f874b;
+  --text-danger: #d83c3e;
+
+  --border-color: rgba(200, 200, 200, 0.6);
+  --input-bg: #e3e5e8;
+  --shadow-color: rgba(0, 0, 0, 0.15);
+
+  --glass-bg: rgba(242, 243, 245, 0.6);
+  --glass-border: rgba(0, 0, 0, 0.05);
+}
