@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../api';
 import { IoCall, IoMic, IoMicOff, IoVideocam, IoVideocamOff } from 'react-icons/io5';
 
 const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
@@ -48,7 +49,12 @@ const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
     let pc;
     let canSendCandidates = false;
     let hasConnected = false;
+    let relayAvailable = false;
     let connectionTimer;
+    const iceRequest = new AbortController();
+    const iceServersRequest = api.get('/auth/ice-servers', { signal: iceRequest.signal, timeout: 5000 })
+      .then(({ data }) => data.iceServers)
+      .catch(() => null);
     const incomingCandidates = [];
     const outgoingCandidates = [];
 
@@ -56,6 +62,10 @@ const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
       clearTimeout(connectionTimer);
       if (!cancelled) setConnectionStatus(message);
     };
+
+    const connectionFailure = () => fail(relayAvailable
+      ? 'Could not connect the call. End the call and try again.'
+      : 'Could not connect directly. Try another network or ask the administrator to enable a call relay.');
 
     const addCandidate = async candidate => {
       try {
@@ -107,8 +117,11 @@ const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
 
         localStreamRef.current = stream;
         setLocalStream(stream);
+        const configuredServers = await iceServersRequest;
+        if (cancelled) return;
+        relayAvailable = configuredServers?.some(server => server.credential) ?? false;
         pc = new RTCPeerConnection({
-          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+          iceServers: configuredServers ?? [{ urls: 'stun:stun.l.google.com:19302' }],
         });
         incomingCandidates.push(...(pendingCandidates.current ?? []));
         pendingCandidates.current = null;
@@ -132,7 +145,7 @@ const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
           } else if (pc.connectionState === 'disconnected') {
             setConnectionStatus(hasConnected ? 'Reconnecting…' : 'Connecting…');
           } else if (pc.connectionState === 'failed') {
-            fail('Call connection failed. End the call and try again.');
+            connectionFailure();
           }
         };
 
@@ -154,9 +167,7 @@ const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
         }
         canSendCandidates = true;
         outgoingCandidates.forEach(sendCandidate);
-        connectionTimer = setTimeout(() => {
-          fail('The call is taking too long to connect. End the call and try again.');
-        }, 45000);
+        if (!hasConnected) connectionTimer = setTimeout(connectionFailure, 45000);
       } catch (error) {
         if (cancelled) return;
         if (error.name === 'NotAllowedError') {
@@ -173,6 +184,7 @@ const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
     void startCall();
     return () => {
       cancelled = true;
+      iceRequest.abort();
       clearTimeout(connectionTimer);
       socket.off('callAccepted', receivedAnswer);
       socket.off('iceCandidate', receivedCandidate);
