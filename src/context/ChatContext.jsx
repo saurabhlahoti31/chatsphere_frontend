@@ -98,7 +98,7 @@ export const ChatProvider = ({ children }) => {
 
   // Send message helper
   const sendNewMessage = async (messageText, attachmentFile = null) => {
-    if (!activeChat) return;
+    if (!activeChat) return { success: false, message: 'Select a conversation first.' };
 
     try {
       const formData = new FormData();
@@ -132,8 +132,10 @@ export const ChatProvider = ({ children }) => {
           ...res.data.message
         });
       }
+      return { success: Boolean(res.data.success), message: res.data.message };
     } catch (err) {
       console.error('Error sending message:', err.message);
+      return { success: false, message: err.response?.data?.message || 'Could not send the message. Try again.' };
     }
   };
 

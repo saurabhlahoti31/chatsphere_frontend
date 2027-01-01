@@ -47,6 +47,8 @@ const ChatArea = ({ onToggleProfile, onCallInitiate, onBackToChats }) => {
   const [isTyping, setIsTyping] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
   
   // Message edit state
@@ -131,7 +133,7 @@ const ChatArea = ({ onToggleProfile, onCallInitiate, onBackToChats }) => {
   // Submit send message
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!inputText.trim() && !selectedFile) return;
+    if (isSending || (!inputText.trim() && !selectedFile)) return;
 
     // Send typing stop signal
     if (socket && activeChat) {
@@ -139,7 +141,14 @@ const ChatArea = ({ onToggleProfile, onCallInitiate, onBackToChats }) => {
       setIsTyping(false);
     }
 
-    await sendNewMessage(inputText, selectedFile);
+    setIsSending(true);
+    setSendError('');
+    const result = await sendNewMessage(inputText, selectedFile);
+    setIsSending(false);
+    if (!result?.success) {
+      setSendError(result?.message || 'Could not send the message. Try again.');
+      return;
+    }
     setInputText('');
     setSelectedFile(null);
     setShowEmojiPicker(false);
@@ -480,6 +489,7 @@ const ChatArea = ({ onToggleProfile, onCallInitiate, onBackToChats }) => {
 
       {/* Input controls container */}
       <div className="chat-input-area">
+        {sendError && <p role="alert" style={{ color: 'var(--text-danger)' }}>{sendError}</p>}
         {/* Reply Context Active Header */}
         {replyTo && (
           <div className="reply-reference-bar">
@@ -519,7 +529,7 @@ const ChatArea = ({ onToggleProfile, onCallInitiate, onBackToChats }) => {
             <button type="button" onClick={() => setShowEmojiPicker(prev => !prev)} title="Emojis">
               <IoHappy size={22} />
             </button>
-            <button type="submit" style={{ color: 'var(--brand)' }} title="Send"><IoSend size={22} /></button>
+            <button type="submit" disabled={isSending} style={{ color: 'var(--brand)' }} title="Send"><IoSend size={22} /></button>
           </div>
         </form>
 
