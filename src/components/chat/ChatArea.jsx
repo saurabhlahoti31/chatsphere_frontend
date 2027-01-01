@@ -11,6 +11,7 @@ import {
   IoHappy, 
   IoChevronDown, 
   IoClose, 
+  IoArrowBack,
   IoArrowRedo, 
   IoPencil, 
   IoTrash, 
@@ -23,7 +24,7 @@ import {
   IoPin
 } from 'react-icons/io5';
 
-const ChatArea = ({ onToggleProfile, onCallInitiate }) => {
+const ChatArea = ({ onToggleProfile, onCallInitiate, onBackToChats }) => {
   const { 
     activeChat, 
     messages, 
@@ -252,6 +253,9 @@ const ChatArea = ({ onToggleProfile, onCallInitiate }) => {
       {/* Chat Window Header */}
       <div className="chat-header">
         <div className="chat-header-info">
+          <button type="button" className="chat-back-button" onClick={onBackToChats} aria-label="Back to conversations">
+            <IoArrowBack size={22} />
+          </button>
           <div className="avatar-wrapper">
             {activeChat.chatType === 'group' ? (
               activeChat.groupImage ? (
@@ -298,7 +302,7 @@ const ChatArea = ({ onToggleProfile, onCallInitiate }) => {
 
       {/* Message local Searchbox */}
       {showSearchBox && (
-        <div style={{ padding: '8px 16px', display: 'flex', backgroundColor: 'var(--bg-secondary)', gap: '12px' }}>
+        <div className="chat-search-bar" style={{ padding: '8px 16px', display: 'flex', backgroundColor: 'var(--bg-secondary)', gap: '12px' }}>
           <input 
             type="text" 
             placeholder="Search inside this conversation..." 
@@ -521,10 +525,10 @@ const ChatArea = ({ onToggleProfile, onCallInitiate }) => {
 
         {/* Inline Emoji Selector Panel */}
         {showEmojiPicker && (
-          <div className="glass-panel" style={{
+          <div className="glass-panel chat-emoji-picker" style={{
             position: 'absolute',
-            bottom: '80px',
-            right: '16px',
+            bottom: '100%',
+            right: '8px',
             padding: '12px',
             borderRadius: 'var(--border-radius-lg)',
             display: 'flex',

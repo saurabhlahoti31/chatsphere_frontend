@@ -7,11 +7,10 @@ const LandingPage = () => {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div style={{
+    <div className="landing-page" style={{
       backgroundColor: 'var(--bg-tertiary)',
       color: 'var(--text-normal)',
       fontFamily: "'Outfit', 'Inter', sans-serif",
-      height: '100vh',
       overflowY: 'auto',
       display: 'flex',
       flexDirection: 'column',
@@ -80,6 +79,7 @@ const LandingPage = () => {
       `}} />
 
       {/* Background Glowing Blobs */}
+      <div className="landing-glows" aria-hidden="true">
       <div className="glow-blob" style={{
         position: 'absolute',
         top: '-10%',
@@ -103,16 +103,16 @@ const LandingPage = () => {
         pointerEvents: 'none',
         animationDelay: '2s'
       }} />
+      </div>
 
       {/* Header / Navigation */}
-      <header style={{
+      <header className="landing-header" style={{
         width: '100%',
         maxWidth: '1200px',
         margin: '0 auto',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: '20px 24px',
         zIndex: 10,
         position: 'relative'
       }}>
@@ -133,7 +133,7 @@ const LandingPage = () => {
             ChatSphere
           </span>
         </div>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+        <div className="landing-nav">
           <button
             type="button"
             onClick={toggleTheme}
@@ -150,14 +150,12 @@ const LandingPage = () => {
               cursor: 'pointer',
               boxShadow: '0 4px 10px var(--shadow-color)',
               transition: 'all 0.2s ease',
-              marginRight: '8px'
             }}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
             {theme === 'dark' ? <RiSunLine size={20} /> : <RiMoonLine size={20} />}
           </button>
           <Link to="/login" className="btn btn-secondary" style={{
-            padding: '10px 24px',
             background: 'rgba(255, 255, 255, 0.03)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
             fontSize: '14px',
@@ -167,7 +165,6 @@ const LandingPage = () => {
             Log In
           </Link>
           <Link to="/register" className="btn btn-primary btn-glow" style={{
-            padding: '10px 24px',
             background: '#5865F2',
             fontSize: '14px',
             fontWeight: '700',
@@ -180,23 +177,19 @@ const LandingPage = () => {
       </header>
 
       {/* Main Hero & Demo Section */}
-      <main style={{
+      <main className="landing-main" style={{
         width: '100%',
         maxWidth: '1200px',
         margin: '0 auto',
-        padding: '30px 24px 80px',
         zIndex: 5,
         display: 'flex',
         flexDirection: 'column',
-        gap: '90px',
         flex: 1
       }}>
 
         {/* Split Hero Column */}
-        <section style={{
+        <section className="landing-hero" style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))',
-          gap: '50px',
           alignItems: 'center'
         }}>
 
@@ -221,7 +214,7 @@ const LandingPage = () => {
             </div>
 
             <h1 style={{
-              fontSize: 'clamp(40px, 5.5vw, 62px)',
+              fontSize: 'clamp(32px, 5.5vw, 62px)',
               fontWeight: '900',
               lineHeight: '1.1',
               color: 'var(--text-normal)',
@@ -270,7 +263,7 @@ const LandingPage = () => {
             </div>
 
             {/* Micro Trust Stats */}
-            <div style={{ display: 'flex', gap: '30px', borderTop: '1px solid var(--border-color)', paddingTop: '32px', width: '100%' }}>
+            <div className="landing-stats" style={{ display: 'flex', borderTop: '1px solid var(--border-color)', paddingTop: '32px', width: '100%' }}>
               <div>
                 <h4 style={{ fontSize: '26px', fontWeight: '900', color: 'var(--text-normal)', margin: '0 0 4px', letterSpacing: '-0.5px' }}>99.99%</h4>
                 <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0, textTransform: 'uppercase', letterSpacing: '1px', fontWeight: '700' }}>Uptime SLA</p>
@@ -324,7 +317,7 @@ const LandingPage = () => {
                 borderRadius: '16px',
                 overflow: 'hidden',
                 width: '100%',
-                height: '350px',
+                height: 'clamp(210px, 52vw, 350px)',
                 boxShadow: 'inset 0 0 20px rgba(0,0,0,0.8)'
               }}>
                 <img
@@ -387,7 +380,7 @@ const LandingPage = () => {
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: '28px'
           }}>
             {/* Card 1 */}

@@ -3,9 +3,11 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { IoCall, IoMic, IoMicOff, IoVideocam, IoVideocamOff } from 'react-icons/io5';
 
-const CallOverlay = ({ callState, onEndCall }) => {
+const CallOverlay = ({ callState, pendingCandidates, onEndCall }) => {
   const { socket } = useSocket();
   const { user } = useAuth();
+  const userId = user?._id;
+  const userName = user?.name;
   
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
@@ -14,13 +16,11 @@ const CallOverlay = ({ callState, onEndCall }) => {
 
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
-  const peerConnectionRef = useRef(null);
+  const [connectionStatus, setConnectionStatus] = useState('Connecting…');
   const localStreamRef = useRef(null);
   const onEndCallRef = useRef(onEndCall);
-  const iceCandidatesQueue = useRef([]);
-  const remoteDescriptionSetRef = useRef(false);
 
-  const { isIncoming, caller, isVideo, active, recipientId } = callState;
+  const { isIncoming, caller, isVideo, active, recipientId, signal } = callState;
 
   // Sync onEndCall prop to ref to avoid stale closures
   useEffect(() => {
@@ -34,160 +34,156 @@ const CallOverlay = ({ callState, onEndCall }) => {
     }
   }, [localStream]);
 
-  // Sync remote stream to remote video element
+  // Attach incoming media to the video or audio element
   useEffect(() => {
     if (remoteStream && remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
   }, [remoteStream]);
 
-  // Set up local media stream & signaling
   useEffect(() => {
-    if (!active) return;
+    if (!active || !socket || !userId) return;
 
-    const startMedia = async () => {
+    let cancelled = false;
+    let pc;
+    let canSendCandidates = false;
+    let hasConnected = false;
+    let connectionTimer;
+    const incomingCandidates = [];
+    const outgoingCandidates = [];
+
+    const fail = message => {
+      clearTimeout(connectionTimer);
+      if (!cancelled) setConnectionStatus(message);
+    };
+
+    const addCandidate = async candidate => {
+      try {
+        await pc.addIceCandidate(candidate);
+      } catch (error) {
+        if (!cancelled) console.error('Could not add ICE candidate:', error);
+      }
+    };
+
+    const setRemoteDescription = async description => {
+      await pc.setRemoteDescription(description);
+      for (const candidate of incomingCandidates.splice(0)) {
+        if (cancelled) return;
+        await addCandidate(candidate);
+      }
+    };
+
+    const receivedCandidate = candidate => {
+      if (pc?.remoteDescription) void addCandidate(candidate);
+      else incomingCandidates.push(candidate);
+    };
+
+    const receivedAnswer = async answer => {
+      if (isIncoming || !pc || pc.signalingState !== 'have-local-offer') return;
+      try {
+        await setRemoteDescription(answer);
+      } catch {
+        fail('Could not connect the call. End the call and try again.');
+      }
+    };
+
+    const sendCandidate = candidate => socket.emit('iceCandidate', { to: recipientId, candidate });
+    socket.on('callAccepted', receivedAnswer);
+
+    const startCall = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: isVideo,
-          audio: true,
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: isVideo ? {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 24, max: 30 },
+          } : false,
         });
-        setLocalStream(stream);
+        if (cancelled) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+
         localStreamRef.current = stream;
-
-        // Initialize Peer Connection
-        const pc = new RTCPeerConnection({
-          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+        setLocalStream(stream);
+        pc = new RTCPeerConnection({
+          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
         });
+        incomingCandidates.push(...(pendingCandidates.current ?? []));
+        pendingCandidates.current = null;
+        socket.on('iceCandidate', receivedCandidate);
+        stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
-        peerConnectionRef.current = pc;
-
-        // Add local tracks
-        stream.getTracks().forEach(track => {
-          pc.addTrack(track, stream);
-        });
-
-        // Set remote tracks listener
-        pc.ontrack = (event) => {
-          if (event.streams && event.streams[0]) {
-            setRemoteStream(event.streams[0]);
+        pc.ontrack = ({ streams }) => {
+          if (streams[0]) setRemoteStream(streams[0]);
+        };
+        pc.onicecandidate = ({ candidate }) => {
+          if (!candidate || cancelled) return;
+          if (canSendCandidates) sendCandidate(candidate);
+          else outgoingCandidates.push(candidate);
+        };
+        pc.onconnectionstatechange = () => {
+          if (cancelled) return;
+          if (pc.connectionState === 'connected') {
+            hasConnected = true;
+            clearTimeout(connectionTimer);
+            setConnectionStatus('Connected');
+          } else if (pc.connectionState === 'disconnected') {
+            setConnectionStatus(hasConnected ? 'Reconnecting…' : 'Connecting…');
+          } else if (pc.connectionState === 'failed') {
+            fail('Call connection failed. End the call and try again.');
           }
         };
 
-        // ICE candidate handler
-        pc.onicecandidate = (event) => {
-          if (event.candidate && recipientId) {
-            socket.emit('iceCandidate', { to: recipientId, candidate: event.candidate });
-          }
-        };
+        if (isIncoming) await setRemoteDescription(signal);
+        if (cancelled) return;
+        await pc.setLocalDescription();
+        if (cancelled) return;
 
-        // If initiating a call, create and send offer
-        if (!isIncoming) {
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
+        if (isIncoming) {
+          socket.emit('answerCall', { to: recipientId, signal: pc.localDescription });
+        } else {
           socket.emit('callUser', {
             userToCall: recipientId,
-            signalData: offer,
-            from: user._id,
-            name: user.name,
-            type: isVideo ? 'video' : 'voice'
+            signalData: pc.localDescription,
+            from: userId,
+            name: userName,
+            type: isVideo ? 'video' : 'voice',
           });
-        } else if (callState.signal) {
-          // If callee: set remote description and send answer immediately
-          await pc.setRemoteDescription(new RTCSessionDescription(callState.signal));
-          remoteDescriptionSetRef.current = true;
-          
-          // Process queued candidates
-          while (iceCandidatesQueue.current.length > 0) {
-            const candidate = iceCandidatesQueue.current.shift();
-            try {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate));
-            } catch (e) {
-              console.error('Error adding queued ice candidate:', e.message);
-            }
-          }
-
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          socket.emit('answerCall', { to: recipientId, signal: answer });
         }
-      } catch (err) {
-        console.error('Failed to get media devices:', err.message);
-      }
-    };
-
-    startMedia();
-
-    // Listeners for incoming signalling answers / ICE candidates
-    socket.on('callAccepted', async (signal) => {
-      const pc = peerConnectionRef.current;
-      if (pc) {
-        try {
-          await pc.setRemoteDescription(new RTCSessionDescription(signal));
-          remoteDescriptionSetRef.current = true;
-          
-          // Process queued candidates
-          while (iceCandidatesQueue.current.length > 0) {
-            const candidate = iceCandidatesQueue.current.shift();
-            try {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate));
-            } catch (e) {
-              console.error('Error adding queued ice candidate:', e.message);
-            }
-          }
-        } catch (err) {
-          console.error('Failed to set remote description on callAccepted:', err.message);
-        }
-      }
-    });
-
-    socket.on('iceCandidate', async (candidate) => {
-      const pc = peerConnectionRef.current;
-      if (pc) {
-        if (remoteDescriptionSetRef.current) {
-          try {
-            await pc.addIceCandidate(new RTCIceCandidate(candidate));
-          } catch (e) {
-            console.error('Error adding received ice candidate:', e.message);
-          }
+        canSendCandidates = true;
+        outgoingCandidates.forEach(sendCandidate);
+        connectionTimer = setTimeout(() => {
+          fail('The call is taking too long to connect. End the call and try again.');
+        }, 45000);
+      } catch (error) {
+        if (cancelled) return;
+        if (error.name === 'NotAllowedError') {
+          fail(isVideo ? 'Allow camera and microphone access to call.' : 'Allow microphone access to call.');
+        } else if (error.name === 'NotFoundError' || error.name === 'NotReadableError') {
+          fail(isVideo ? 'Camera or microphone unavailable.' : 'Microphone unavailable.');
         } else {
-          iceCandidatesQueue.current.push(candidate);
+          console.error('Could not start call:', error);
+          fail('Could not start the call. End the call and try again.');
         }
       }
-    });
-
-    socket.on('callEnded', () => {
-      cleanup();
-      onEndCallRef.current?.();
-    });
-
-    return () => {
-      cleanup();
     };
-  }, [active]);
 
-  const cleanup = () => {
-    socket.off('callAccepted');
-    socket.off('iceCandidate');
-    socket.off('callEnded');
-
-    const currentStream = localStreamRef.current;
-    if (currentStream) {
-      currentStream.getTracks().forEach(track => track.stop());
+    void startCall();
+    return () => {
+      cancelled = true;
+      clearTimeout(connectionTimer);
+      socket.off('callAccepted', receivedAnswer);
+      socket.off('iceCandidate', receivedCandidate);
+      pc?.close();
+      localStreamRef.current?.getTracks().forEach(track => track.stop());
       localStreamRef.current = null;
-    }
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-      peerConnectionRef.current = null;
-    }
-    setLocalStream(null);
-    setRemoteStream(null);
-    remoteDescriptionSetRef.current = false;
-    iceCandidatesQueue.current = [];
-  };
+    };
+  }, [active, socket, userId, userName, isIncoming, isVideo, recipientId, signal, pendingCandidates]);
 
   const handleDecline = () => {
-    socket.emit('endCall', { to: recipientId });
-    cleanup();
+    socket?.emit('endCall', { to: recipientId });
     onEndCallRef.current?.();
   };
 
@@ -220,7 +216,7 @@ const CallOverlay = ({ callState, onEndCall }) => {
       <div className="call-heading">
         <h2>{isVideo ? 'Video Call' : 'Voice Call'}</h2>
         <p role="status">
-          {remoteStream ? `Connected with ${caller || 'recipient'}` : 'Connecting…'}
+          {connectionStatus === 'Connected' ? `Connected with ${caller || 'recipient'}` : connectionStatus}
         </p>
       </div>
 

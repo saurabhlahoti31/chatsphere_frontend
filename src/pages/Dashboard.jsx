@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from '../components/sidebar/Sidebar';
 import ChatArea from '../components/chat/ChatArea';
 import UserProfilePanel from '../components/profile/UserProfilePanel';
@@ -9,8 +9,9 @@ import { IoCall } from 'react-icons/io5';
 
 const Dashboard = () => {
   const [showProfile, setShowProfile] = useState(false);
-  const { activeChat } = useChat();
+  const { activeChat, selectChat } = useChat();
   const { socket } = useSocket();
+  const pendingCandidates = useRef(null);
 
   // Call states
   const [callState, setCallState] = useState({
@@ -27,7 +28,8 @@ const Dashboard = () => {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('incomingCall', ({ signal, from, name, type }) => {
+    const receiveCall = ({ signal, from, name, type }) => {
+      pendingCandidates.current = [];
       setCallState({
         active: true,
         isIncoming: true,
@@ -37,20 +39,28 @@ const Dashboard = () => {
         signal,
         recipientId: from,
       });
-    });
+    };
 
-    socket.on('callEnded', () => {
+    const endCall = () => {
+      pendingCandidates.current = null;
       setCallState(prev => ({ ...prev, active: false, accepted: false }));
-    });
+    };
+
+    socket.on('incomingCall', receiveCall);
+    socket.on('callEnded', endCall);
+    const queueCandidate = candidate => pendingCandidates.current?.push(candidate);
+    socket.on('iceCandidate', queueCandidate);
 
     return () => {
-      socket.off('incomingCall');
-      socket.off('callEnded');
+      socket.off('incomingCall', receiveCall);
+      socket.off('callEnded', endCall);
+      socket.off('iceCandidate', queueCandidate);
     };
   }, [socket]);
 
   const handleCallInitiate = (type) => {
     if (!activeChat || activeChat.chatType === 'group') return;
+    pendingCandidates.current = [];
     
     setCallState({
       active: true,
@@ -78,6 +88,7 @@ const Dashboard = () => {
   };
 
   const handleEndCall = () => {
+    pendingCandidates.current = null;
     setCallState({
       active: false,
       isIncoming: false,
@@ -99,12 +110,13 @@ const Dashboard = () => {
   }, [activeChat]);
 
   return (
-    <div className={`app-layout ${showProfile && activeChat ? 'with-profile' : ''}`}>
+    <div className={`app-layout${activeChat ? ' has-chat' : ''}${showProfile && activeChat ? ' with-profile' : ''}`}>
       <Sidebar />
       
       <ChatArea 
         onToggleProfile={toggleProfile} 
         onCallInitiate={handleCallInitiate}
+        onBackToChats={() => selectChat(null)}
       />
       
       {showProfile && activeChat && (
@@ -145,6 +157,7 @@ const Dashboard = () => {
       {callState.active && callState.accepted && (
         <CallOverlay 
           callState={callState} 
+          pendingCandidates={pendingCandidates}
           onEndCall={handleEndCall}
         />
       )}
