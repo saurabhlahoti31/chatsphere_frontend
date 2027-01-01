@@ -6,6 +6,6 @@ export const getMediaUrl = (url) => {
   
   // Extract backend origin from API URL (e.g. 'http://localhost:5000/api' -> 'http://localhost:5000')
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-  const base = apiUrl.replace(/\/api$/, '');
-  return `${base}${url}`;
+  const base = apiUrl.trim().replace(/\/+$/, '').replace(/\/api$/, '');
+  return `${base}/${url.replace(/^\/+/, '')}`;
 };
