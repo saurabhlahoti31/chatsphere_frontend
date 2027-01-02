@@ -41,7 +41,7 @@ const LoginPage = () => {
     if (result.success) {
       navigate('/');
     } else if (result.requiresVerification) {
-      navigate('/verify-otp', { state: { email: result.email } });
+      navigate('/verify-otp', { state: { email: result.email, deliveryFailed: result.deliveryFailed } });
     } else {
       setError(result.message);
     }

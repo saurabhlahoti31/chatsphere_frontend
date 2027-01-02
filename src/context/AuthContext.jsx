@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }) => {
   // Normal login
   const login = async (email, password) => {
     try {
-      const res = await api.post('/auth/login', { email, password });
+      const res = await api.post('/auth/login', { email, password }, { timeout: 30000 });
       if (res.data.success) {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('user', JSON.stringify(res.data.user));
@@ -51,6 +51,7 @@ export const AuthProvider = ({ children }) => {
           success: false,
           requiresVerification: true,
           email: err.response.data.email,
+          deliveryFailed: err.response.data.otpSent === false,
           message: err.response.data.message
         };
       }

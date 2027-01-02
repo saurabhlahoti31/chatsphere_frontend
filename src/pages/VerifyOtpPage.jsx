@@ -7,7 +7,7 @@ const VerifyOtpPage = () => {
   const location = useLocation();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [error, setError] = useState(location.state?.deliveryFailed
-    ? 'Your account was created, but we could not send the code. Use Resend OTP to try again.'
+    ? 'We could not send the verification code. Use Resend OTP to try again.'
     : '');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
