@@ -49,14 +49,14 @@ const RegisterPage = () => {
     setIsSubmitting(true);
     const result = await register(name, username, email, password);
     setIsSubmitting(false);
-    if (result.success) {
+    if (result?.success) {
       if (result.requiresVerification) {
-        navigate('/verify-otp', { state: { email: result.email } });
+        navigate('/verify-otp', { state: { email: result.email, deliveryFailed: result.deliveryFailed } });
       } else {
         navigate('/');
       }
     } else {
-      setError(result.message);
+      setError(result?.message || 'Registration failed. Please try again.');
     }
   };
 

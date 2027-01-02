@@ -64,19 +64,22 @@ export const AuthProvider = ({ children }) => {
   // Normal registration
   const register = async (name, username, email, password) => {
     try {
-      const res = await api.post('/auth/register', { name, username, email, password });
+      const res = await api.post('/auth/register', { name, username, email, password }, { timeout: 30000 });
       if (res.data.success) {
         return {
           success: true,
           requiresVerification: true,
-          email: email,
+          email: res.data.email || email,
+          deliveryFailed: res.data.otpSent === false,
           message: res.data.message
         };
       }
     } catch (err) {
       return {
         success: false,
-        message: err.response?.data?.message || 'Registration failed. Username or email may exist.',
+        message: err.response?.data?.message || (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT'
+          ? 'Registration took too long. Try logging in first in case your account was created.'
+          : 'Could not reach the registration service. Please try again.'),
       };
     }
   };
@@ -102,7 +105,7 @@ export const AuthProvider = ({ children }) => {
   // Resend OTP
   const resendOtp = async (email) => {
     try {
-      const res = await api.post('/auth/resend-otp', { email });
+      const res = await api.post('/auth/resend-otp', { email }, { timeout: 30000 });
       if (res.data.success) {
         return {
           success: true,

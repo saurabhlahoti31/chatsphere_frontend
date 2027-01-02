@@ -4,14 +4,16 @@ import { useAuth } from '../context/AuthContext';
 import { RiDiscussFill, RiMailCheckLine, RiTimerLine } from 'react-icons/ri';
 
 const VerifyOtpPage = () => {
+  const location = useLocation();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(location.state?.deliveryFailed
+    ? 'Your account was created, but we could not send the code. Use Resend OTP to try again.'
+    : '');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const { verifyOtp, resendOtp } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
   // Retrieve email from router state
   const email = location.state?.email || '';
